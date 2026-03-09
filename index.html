@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TANK Game</title>
+</head>
+<body>
+  <h1>欢迎来到 TANK Game</h1>
+  <canvas
+    id="gameCanvas"
+    width="800"
+    height="600"
+    style="background-color: lightgray; border: 1px solid black;"
+  ></canvas>
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let tankX = 100;
+    let tankY = 100;
+
+    const bullets = [];
+
+    const enemy = {
+      x: canvas.width / 2,
+      y: canvas.height / 2,
+      size: 40,
+      alive: true,
+    };
+
+    const keys = {
+      w: false,
+      a: false,
+      s: false,
+      d: false,
+    };
+
+    window.addEventListener('keydown', (e) => {
+      const key = e.key.toLowerCase();
+      if (key in keys) {
+        keys[key] = true;
+      }
+
+      // Spacebar to shoot
+      if (e.code === 'Space') {
+        // Bullet starts at front of gun barrel, moving to the right
+        const bullet = {
+          x: tankX + 35,
+          y: tankY - 10,
+          velocityX: 10,
+          velocityY: 0,
+        };
+        bullets.push(bullet);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const key = e.key.toLowerCase();
+      if (key in keys) {
+        keys[key] = false;
+      }
+    });
+
+    function updateGame() {
+      if (keys.w) tankY -= 5;
+      if (keys.s) tankY += 5;
+      if (keys.a) tankX -= 5;
+      if (keys.d) tankX += 5;
+
+      // Clamp tank position so 40x40 tank stays fully inside canvas
+      const halfSize = 20; // 40 / 2
+      if (tankX < halfSize) tankX = halfSize;
+      if (tankX > canvas.width - halfSize) tankX = canvas.width - halfSize;
+      if (tankY < halfSize) tankY = halfSize;
+      if (tankY > canvas.height - halfSize) tankY = canvas.height - halfSize;
+
+      // Update bullets
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.x += b.velocityX;
+        b.y += b.velocityY;
+
+        // Check collision with enemy (treat bullet as point)
+        if (enemy.alive) {
+          const half = enemy.size / 2;
+          if (
+            b.x >= enemy.x - half &&
+            b.x <= enemy.x + half &&
+            b.y >= enemy.y - half &&
+            b.y <= enemy.y + half
+          ) {
+            enemy.alive = false;
+            bullets.splice(i, 1);
+            continue;
+          }
+        }
+
+        // Remove bullets that go off-screen
+        if (
+          b.x < 0 ||
+          b.x > canvas.width ||
+          b.y < 0 ||
+          b.y > canvas.height
+        ) {
+          bullets.splice(i, 1);
+        }
+      }
+    }
+
+    function drawEnemy(ctx) {
+      if (!enemy.alive) return;
+      const half = enemy.size / 2;
+      ctx.fillStyle = 'red';
+      ctx.fillRect(enemy.x - half, enemy.y - half, enemy.size, enemy.size);
+    }
+
+    function drawBullets(ctx) {
+      ctx.fillStyle = 'yellow';
+      for (const b of bullets) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawTank(ctx, x, y) {
+      // Tank body (40x20), centered at (x, y)
+      ctx.fillStyle = 'green';
+      ctx.fillRect(x - 20, y - 10, 40, 20);
+
+      // Turret (30x10), centered above body
+      ctx.fillStyle = 'darkgreen';
+      ctx.fillRect(x - 15, y - 15, 30, 10);
+
+      // Gun barrel (20px line) extending to the right from turret center
+      ctx.strokeStyle = 'black';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + 15, y - 10);
+      ctx.lineTo(x + 35, y - 10);
+      ctx.stroke();
+    }
+
+    function drawBorder(ctx) {
+      ctx.strokeStyle = 'pink';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+    }
+
+    function gameLoop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      updateGame();
+      drawBorder(ctx);
+      drawTank(ctx, tankX, tankY);
+      drawBullets(ctx);
+      drawEnemy(ctx);
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    gameLoop();
+  </script>
+</body>
+</html>
